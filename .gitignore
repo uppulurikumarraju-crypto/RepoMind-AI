@@ -1,0 +1,44 @@
+
+# Environment variables and API keys
+.env
+.env.*
+!.env.example
+
+# Python virtual environment
+venv/
+.venv/
+
+# Python cache
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Downloaded GitHub repositories
+repositories/
+downloaded_repo/
+
+# ChromaDB database
+chroma_db/
+
+# Local database files
+instance/
+*.sqlite3
+*.db
+
+# Logs
+*.log
+
+# Testing and coverage
+.pytest_cache/
+.coverage
+htmlcov/
+
+# IDE and editor files
+.vscode/
+.idea/
+
+# Operating system files
+.DS_Store
+Thumbs.db
+# Temporary development test scripts
+test_*.py

@@ -1,0 +1,109 @@
+
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>Sign in - RepoMind AI</title>
+
+    <style>
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            margin: 0;
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            background: #f4f6fb;
+            font-family: Arial, sans-serif;
+        }
+
+        .login-container {
+            width: 380px;
+            padding: 40px;
+            background: white;
+            border-radius: 14px;
+            text-align: center;
+            box-shadow: 0 5px 25px rgba(0, 0, 0, 0.08);
+        }
+
+        .logo {
+            font-size: 28px;
+            font-weight: bold;
+            color: #2563eb;
+            margin-bottom: 12px;
+        }
+
+        h2 {
+            color: #202124;
+            margin-bottom: 10px;
+        }
+
+        p {
+            color: #666;
+            font-size: 14px;
+            margin-bottom: 30px;
+        }
+
+        .google-button {
+            display: block;
+            width: 100%;
+            padding: 13px;
+            border: 1px solid #dadce0;
+            border-radius: 7px;
+            background: white;
+            color: #333;
+            text-decoration: none;
+            font-size: 15px;
+            font-weight: bold;
+            cursor: pointer;
+        }
+
+        .google-button:hover {
+            background: #f7f8fa;
+        }
+
+        .footer {
+            margin-top: 25px;
+            font-size: 12px;
+            color: #888;
+        }
+    </style>
+
+</head>
+
+<body>
+
+    <div class="login-container">
+
+        <div class="logo">
+            RepoMind AI
+        </div>
+
+        <h2>Welcome back</h2>
+
+        <p>
+            Sign in to explore and understand GitHub repositories using AI.
+        </p>
+
+        <a href="{{ url_for('auth.google_login') }}"
+           class="google-button">
+
+            Continue with Google
+
+        </a>
+
+        <div class="footer">
+            AI-powered GitHub Repository Assistant
+        </div>
+
+    </div>
+
+</body>
+
+</html>

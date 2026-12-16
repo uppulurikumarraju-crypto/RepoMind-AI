@@ -1,0 +1,340 @@
+
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>RepoMind AI</title>
+
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+
+<body>
+
+    <div class="app">
+
+        <!-- SIDEBAR -->
+        <aside class="sidebar">
+
+            <div class="sidebar-header">
+                <h2>RepoMind <span>AI</span></h2>
+            </div>
+
+            <!-- New Chat -->
+            <form action="{{ url_for('new_chat') }}" method="POST">
+
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+                <button type="submit" class="new-chat-button">
+                    <span>＋</span> New Chat
+                </button>
+
+            </form>
+
+            <!-- Conversation History -->
+            <div class="history">
+
+                <h4>YOUR CHATS</h4>
+
+                {% for chat in conversations %}
+
+                    <div class="chat-item
+                        {% if active_conversation and active_conversation.id == chat.id %}
+                            active
+                        {% endif %}
+                    ">
+
+                        <a href="{{ url_for('open_chat', conversation_id=chat.id) }}">
+                            <span class="chat-title">
+                                {{ chat.title }}
+                            </span>
+                        </a>
+
+                        <!-- Delete Chat -->
+                        <form
+                            action="{{ url_for('delete_chat', conversation_id=chat.id) }}"
+                            method="POST"
+                            onsubmit="return confirm('Delete this conversation?');"
+                        >
+
+                            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+                            <button type="submit" class="delete-button" title="Delete chat">
+                                ×
+                            </button>
+
+                        </form>
+
+                    </div>
+
+                {% else %}
+
+                    <p class="empty-history">No conversations yet.</p>
+
+                {% endfor %}
+
+            </div>
+
+            <!-- User Account -->
+            <div class="sidebar-footer">
+
+                <div class="user-info">
+
+                    <div class="avatar">
+                        {{ user.username[0] | upper if user.username else "U" }}
+                    </div>
+
+                    <div class="user-details">
+
+                        <strong>{{ user.username or "User" }}</strong>
+
+                        <small>{{ user.email }}</small>
+
+                    </div>
+
+                </div>
+
+                <!-- Secure Logout using POST -->
+                <form action="{{ url_for('auth.logout') }}" method="POST">
+
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+                    <button type="submit" class="logout-button">
+                        Logout
+                    </button>
+
+                </form>
+
+            </div>
+
+        </aside>
+
+
+        <!-- MAIN CHAT AREA -->
+        <main class="main-content">
+
+            <header class="topbar">
+
+                <h3>Repository Assistant</h3>
+
+                <span class="status">
+                    ● AI Assistant
+                </span>
+
+            </header>
+
+
+            <section class="chat-area">
+
+                {% if active_conversation %}
+
+                    <div class="messages">
+
+                        {% for message in messages %}
+
+                            <div class="message-row {{ message.role }}">
+
+                                <div class="message-avatar">
+
+                                    {% if message.role == "user" %}
+                                        {{ user.username[0] | upper if user.username else "U" }}
+                                    {% else %}
+                                        AI
+                                    {% endif %}
+
+                                </div>
+
+                                <div class="message-content">
+
+                                    <strong>
+                                        {% if message.role == "user" %}
+                                            You
+                                        {% else %}
+                                            RepoMind
+                                        {% endif %}
+                                    </strong>
+
+                                    <div class="message-text">{{ message.content }}</div>
+
+                                </div>
+
+                            </div>
+
+                        {% endfor %}
+
+                    </div>
+
+                {% else %}
+
+                    <div class="welcome">
+
+                        <div class="welcome-icon">✦</div>
+
+                        <h1>Welcome to RepoMind AI</h1>
+
+                        <p>
+                            Your AI assistant for understanding GitHub repositories.
+                        </p>
+
+                        <p class="welcome-hint">
+                            Create a new chat and ask a question about any public GitHub repository.
+                        </p>
+
+                    </div>
+
+                {% endif %}
+
+
+                <!-- Error Message -->
+                {% if error %}
+
+                    <div class="error-message">
+                        <strong>Error:</strong> {{ error }}
+                    </div>
+
+                {% endif %}
+
+
+                <!-- Source Files -->
+                {% if sources %}
+
+                    <div class="source-panel">
+
+                        <h3>Source Files</h3>
+
+                        <ul>
+                            {% for source in sources %}
+                                <li>{{ source }}</li>
+                            {% endfor %}
+                        </ul>
+
+                    </div>
+
+                {% endif %}
+
+
+                <!-- Retrieved Code -->
+                {% if source_snippets %}
+
+                    <div class="source-panel">
+
+                        <h3>Retrieved Code Snippets</h3>
+
+                        <p>Click a filename to view its content.</p>
+
+                        {% for snippet in source_snippets %}
+
+                            <details class="snippet">
+
+                                <summary>{{ snippet.file }}</summary>
+
+                                <pre>{{ snippet.code }}</pre>
+
+                            </details>
+
+                        {% endfor %}
+
+                    </div>
+
+                {% endif %}
+
+            </section>
+
+
+            <!-- MESSAGE INPUT -->
+            {% if active_conversation %}
+
+                <div class="input-area">
+
+                    <form
+                        method="POST"
+                        action="{{ url_for('send_message', conversation_id=active_conversation.id) }}"
+                        id="questionForm"
+                    >
+
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+                        <div class="repository-input">
+
+                            <label for="repo_url">GitHub Repository</label>
+
+                            <input
+                                type="url"
+                                id="repo_url"
+                                name="repo_url"
+                                placeholder="https://github.com/username/repository"
+                                value="{{ repo_url }}"
+                                required
+                            >
+
+                        </div>
+
+                        <div class="message-input">
+
+                            <textarea
+                                name="question"
+                                id="question"
+                                rows="2"
+                                placeholder="Ask anything about this repository..."
+                                required
+                            ></textarea>
+
+                            <button type="submit" id="submitButton">
+                                ↑
+                            </button>
+
+                        </div>
+
+                    </form>
+
+                    <div class="loading" id="loadingMessage">
+                        RepoMind is thinking...
+                    </div>
+
+                    <p class="disclaimer">
+                        RepoMind AI can make mistakes. Verify important code details.
+                    </p>
+
+                </div>
+
+            {% else %}
+
+                <div class="empty-input-message">
+                    Click <strong>New Chat</strong> to start a conversation.
+                </div>
+
+            {% endif %}
+
+        </main>
+
+    </div>
+
+
+    <script>
+
+        const questionForm = document.getElementById("questionForm");
+
+        if (questionForm) {
+
+            questionForm.addEventListener("submit", function() {
+
+                const button = document.getElementById("submitButton");
+
+                const loading = document.getElementById("loadingMessage");
+
+                button.disabled = true;
+
+                button.textContent = "...";
+
+                loading.style.display = "block";
+
+            });
+
+        }
+
+    </script>
+
+</body>
+</html>
