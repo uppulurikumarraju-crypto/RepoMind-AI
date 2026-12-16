@@ -3,8 +3,6 @@ import os
 from datetime import datetime
 from urllib.parse import urlparse
 
-import chromadb
-
 from flask import (
     Flask,
     render_template,
@@ -25,6 +23,7 @@ from auth import auth, init_oauth
 
 from rag_engine import (
     index_repository,
+    is_repository_indexed,
     search_repository,
     generate_answer
 )
@@ -56,7 +55,6 @@ if not app.config["SECRET_KEY"]:
 app.config["SESSION_COOKIE_HTTPONLY"] = True
 app.config["SESSION_COOKIE_SAMESITE"] = "Lax"
 
-# Enable this when deployed with HTTPS
 app.config["SESSION_COOKIE_SECURE"] = (
     os.getenv("COOKIE_SECURE", "False").lower() == "true"
 )
@@ -105,43 +103,7 @@ def get_current_user():
 
 
 # -----------------------------------------
-# STEP 8: Check repository indexing
-# -----------------------------------------
-
-def is_repository_indexed(repo_url):
-
-    repo_name = urlparse(
-        repo_url.rstrip("/")
-    ).path.strip("/").removesuffix(".git")
-
-    repo_name = repo_name.replace("/", "_")
-
-    db_path = os.path.join("chroma_db", repo_name)
-
-    if not os.path.exists(db_path):
-        return False
-
-    try:
-
-        client = chromadb.PersistentClient(
-            path=db_path
-        )
-
-        collection = client.get_collection(
-            name="repository_documents"
-        )
-
-        return collection.count() > 0
-
-    except Exception as e:
-
-        print("Index check error:", e)
-
-        return False
-
-
-# -----------------------------------------
-# STEP 9: Validate GitHub URL
+# STEP 8: Validate GitHub URL
 # -----------------------------------------
 
 def validate_repository_url(repo_url):
@@ -178,7 +140,7 @@ def validate_repository_url(repo_url):
 
 
 # -----------------------------------------
-# STEP 10: Login page
+# STEP 9: Login page
 # -----------------------------------------
 
 @app.route("/login")
@@ -193,7 +155,7 @@ def login():
 
 
 # -----------------------------------------
-# STEP 11: Main chat page
+# STEP 10: Main chat page
 # -----------------------------------------
 
 @app.route("/")
@@ -229,7 +191,7 @@ def home():
 
 
 # -----------------------------------------
-# STEP 12: Create new conversation
+# STEP 11: Create new conversation
 # -----------------------------------------
 
 @app.route("/chat/new", methods=["POST"])
@@ -258,7 +220,7 @@ def new_chat():
 
 
 # -----------------------------------------
-# STEP 13: Open previous conversation
+# STEP 12: Open previous conversation
 # -----------------------------------------
 
 @app.route("/chat/<int:conversation_id>")
@@ -269,7 +231,6 @@ def open_chat(conversation_id):
     if not user:
         return redirect(url_for("login"))
 
-    # Check conversation ownership
     conversation = Conversation.query.filter_by(
         id=conversation_id,
         user_id=user.id
@@ -297,7 +258,7 @@ def open_chat(conversation_id):
 
 
 # -----------------------------------------
-# STEP 14: Send message
+# STEP 13: Send message
 # -----------------------------------------
 
 @app.route(
@@ -311,7 +272,6 @@ def send_message(conversation_id):
     if not user:
         return redirect(url_for("login"))
 
-    # Verify conversation ownership
     conversation = Conversation.query.filter_by(
         id=conversation_id,
         user_id=user.id
@@ -337,6 +297,7 @@ def send_message(conversation_id):
 
     try:
 
+        # Validate user input
         if not repo_url or not question:
 
             raise ValueError(
@@ -369,20 +330,28 @@ def send_message(conversation_id):
 
         db.session.commit()
 
-        # Index repository if necessary
+        # ---------------------------------
+        # STEP A: Check Supabase indexing
+        # ---------------------------------
+
         stage = "indexing"
 
         if not is_repository_indexed(repo_url):
 
-            print("\nIndexing repository...")
+            print("\nRepository not indexed.")
+
+            print("Starting repository indexing...")
 
             index_repository(repo_url)
 
         else:
 
-            print("\nRepository already indexed.")
+            print("\nRepository already indexed in Supabase.")
 
-        # Retrieve relevant documents
+        # ---------------------------------
+        # STEP B: Search repository
+        # ---------------------------------
+
         stage = "retrieval"
 
         documents, sources, source_snippets = search_repository(
@@ -398,7 +367,10 @@ def send_message(conversation_id):
 
         context = "\n\n".join(documents)
 
-        # Generate AI answer
+        # ---------------------------------
+        # STEP C: Generate AI answer
+        # ---------------------------------
+
         stage = "generation"
 
         answer = generate_answer(
@@ -412,7 +384,10 @@ def send_message(conversation_id):
                 "The AI could not generate an answer. Please try again."
             )
 
-        # Save assistant answer
+        # ---------------------------------
+        # STEP D: Save assistant answer
+        # ---------------------------------
+
         assistant_message = Message(
             role="assistant",
             content=answer,
@@ -470,7 +445,10 @@ def send_message(conversation_id):
 
             error = "Something went wrong. Please try again."
 
+    # ---------------------------------
     # Reload conversation history
+    # ---------------------------------
+
     conversations = Conversation.query.filter_by(
         user_id=user.id
     ).order_by(
@@ -493,7 +471,7 @@ def send_message(conversation_id):
 
 
 # -----------------------------------------
-# STEP 15: Delete conversation
+# STEP 14: Delete conversation
 # -----------------------------------------
 
 @app.route(
@@ -507,7 +485,6 @@ def delete_chat(conversation_id):
     if not user:
         return redirect(url_for("login"))
 
-    # Only owner can delete the conversation
     conversation = Conversation.query.filter_by(
         id=conversation_id,
         user_id=user.id
@@ -521,7 +498,7 @@ def delete_chat(conversation_id):
 
 
 # -----------------------------------------
-# STEP 16: Start Flask application
+# STEP 15: Start Flask application
 # -----------------------------------------
 
 if __name__ == "__main__":

@@ -10,12 +10,18 @@ def init_database(app):
     database_url = os.getenv("DATABASE_URL")
 
     if database_url:
-        # Use Supabase PostgreSQL on Render.
-        # Support both PostgreSQL URL formats.
         if database_url.startswith("postgres://"):
             database_url = database_url.replace(
                 "postgres://",
                 "postgresql://",
+                1
+            )
+
+        # Explicitly use psycopg2 (already installed).
+        if database_url.startswith("postgresql://"):
+            database_url = database_url.replace(
+                "postgresql://",
+                "postgresql+psycopg2://",
                 1
             )
 
@@ -31,7 +37,6 @@ def init_database(app):
         print("Database: Supabase PostgreSQL")
 
     else:
-        # Use SQLite when running locally.
         os.makedirs(app.instance_path, exist_ok=True)
 
         database_path = os.path.join(
